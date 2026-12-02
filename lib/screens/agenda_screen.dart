@@ -18,6 +18,7 @@ class AgendaScreen extends StatefulWidget {
 class _AgendaScreenState extends State<AgendaScreen> {
   var _vista = 'dia';
   var _sede = '';
+  var _filtroSede = '';
   late DateTime _foco;
 
   @override
@@ -89,15 +90,28 @@ class _AgendaScreenState extends State<AgendaScreen> {
           const SizedBox(height: 4),
           Text('Calendarios / sedes', style: const TextStyle(color: marino, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
+          TextField(
+            onChanged: (valor) => setState(() => _filtroSede = valor),
+            decoration: const InputDecoration(hintText: 'Buscar sede', prefixIcon: Icon(Icons.search)),
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               _Rango(texto: 'Todas las sedes', activo: _sede.isEmpty, onTap: () => setState(() => _sede = '')),
-              for (final sede in store.sedesAgenda)
+              for (final sede in _sedesVisibles(store))
                 _Rango(texto: sede, activo: _sede == sede, onTap: () => setState(() => _sede = sede)),
             ],
           ),
+          if (store.sedesAgenda.length > 12 && _filtroSede.trim().isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                '${store.sedesAgenda.length} sedes en este contrato. Escribe para verlas. El filtro usa la agenda ya cargada.',
+                style: const TextStyle(color: suave, height: 1.35),
+              ),
+            ),
           const SizedBox(height: 16),
           FichaBloque(
             titulo: 'CITAS SIN CONSULTORIO - HOSPITAL (${llamadas.length})',
@@ -162,6 +176,13 @@ class _AgendaScreenState extends State<AgendaScreen> {
     );
   }
 
+  List<String> _sedesVisibles(ConsultorioStore store) {
+    final sedes = store.sedesAgenda;
+    final consulta = limpio(_filtroSede.trim());
+    if (consulta.isEmpty) return sedes.length <= 12 ? sedes : const [];
+    return sedes.where((sede) => limpio(sede).contains(consulta)).take(12).toList();
+  }
+
   String _tituloPeriodo() {
     switch (_vista) {
       case 'semana':
@@ -177,6 +198,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
 
   List<Cita> _citasPeriodo(ConsultorioStore store) {
     return store.citas.where((cita) {
+      if (!store.citaVisible(cita)) return false;
       if (cita.inicio == null || cita.estado == 'cancelada') return false;
       if (_sede.isNotEmpty && cita.clinica != _sede) return false;
       return _entra(cita.inicio!);

@@ -4,6 +4,7 @@ import '../formato.dart';
 import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
 import '../widgets/comun.dart';
+import 'nota_consulta_screen.dart';
 
 class ExpedienteClinicoVista extends StatelessWidget {
   const ExpedienteClinicoVista({super.key, required this.pacienteId});
@@ -21,10 +22,19 @@ class ExpedienteClinicoVista extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Lectura del expediente. El seguimiento de la consulta se captura en el escritorio.',
+          'Lectura del expediente. Desde aquí se puede dejar una nota corta; el expediente completo sigue en el escritorio.',
           style: TextStyle(color: suave, height: 1.35),
         ),
         const SizedBox(height: 12),
+        if (consultas.isNotEmpty)
+          BotonPastilla(
+            texto: 'Nota de esta consulta',
+            icono: Icons.edit_note_outlined,
+            expandir: true,
+            onPressed: () {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => NotaConsultaScreen(consultaId: consultas.first.id)));
+            },
+          ),
         if (vacio)
           const AvisoVacio(texto: 'Este expediente todavía no tiene notas, recetas ni estudios.')
         else ...[
@@ -190,7 +200,10 @@ class _AvisoConsultorioState extends State<AvisoConsultorio> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('El consultorio lo ve en este teléfono. Todavía no sale al escritorio.', style: TextStyle(color: suave, fontSize: 13)),
+          Text(
+            store.demostracion ? 'En el recorrido de prueba el aviso se queda en este teléfono.' : 'El aviso se guarda en la ficha y el consultorio lo ve en el escritorio.',
+            style: const TextStyle(color: suave, fontSize: 13),
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: _texto,
@@ -200,12 +213,17 @@ class _AvisoConsultorioState extends State<AvisoConsultorio> {
           ),
           const SizedBox(height: 8),
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
               final texto = _texto.text.trim();
               if (texto.isEmpty) return;
-              store.dejarMensaje(widget.pacienteId, texto);
-              _texto.clear();
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Aviso registrado en este teléfono.')));
+              final demo = store.demostracion;
+              final ok = await store.dejarMensaje(widget.pacienteId, texto);
+              if (!context.mounted) return;
+              if (ok) _texto.clear();
+              final mensaje = ok
+                  ? (demo ? 'Aviso registrado en este teléfono.' : 'Aviso enviado al consultorio.')
+                  : (store.error ?? 'No se pudo enviar el aviso.');
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
             },
             child: const Text('Enviar aviso'),
           ),

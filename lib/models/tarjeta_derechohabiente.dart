@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'consultorio.dart';
 
 /// Credencial virtual del paciente para identificarse en caja y recepción.
@@ -16,6 +18,11 @@ class TarjetaDerechohabiente {
     this.emergencia = '',
     this.fechaNacimiento = '',
     this.sexo = '',
+    this.nombre = '',
+    this.apellido = '',
+    this.segundoApellido = '',
+    this.curp = '',
+    this.telefono = '',
   });
 
   final String titular;
@@ -37,11 +44,37 @@ class TarjetaDerechohabiente {
   final String emergencia;
   final String fechaNacimiento;
   final String sexo;
+  final String nombre;
+  final String apellido;
+  final String segundoApellido;
+  final String curp;
+  final String telefono;
 
   bool get cubierta => estado == 'vigente';
 
-  /// Texto del código QR con el que caja o recepción identifican al derechohabiente.
-  String get codigoIdentificacion => 'SISCO|$expediente|$numero|${aseguradora.isEmpty ? 'RED' : aseguradora}';
+  /// El mismo JSON que imprime el consultorio: identificación del paciente, no solo el id.
+  String get codigoIdentificacion {
+    final mapa = <String, Object>{'v': 1, 't': 'P', 'id': expediente};
+    void poner(String clave, String valor) {
+      final texto = valor.trim();
+      if (texto.isNotEmpty) mapa[clave] = texto;
+    }
+
+    poner('nombre', nombre.isEmpty ? titular : nombre);
+    poner('apellido', apellido);
+    poner('segundoApellido', segundoApellido);
+    poner('curp', curp);
+    poner('nacimiento', fechaNacimiento);
+    poner('sexo', sexo);
+    poner('sangre', tipoSangre);
+    poner('telefono', telefono);
+    poner('aseguradora', aseguradora);
+    poner('poliza', numero == expediente ? '' : numero);
+    poner('afiliado', afiliado);
+    poner('emergencia', emergencia);
+    poner('alergias', alergias);
+    return jsonEncode(mapa);
+  }
 
   factory TarjetaDerechohabiente.de(Paciente paciente, [DateTime? hoy]) {
     final seguro = paciente.seguros.where((item) => item.certificado.isNotEmpty || item.aseguradora.isNotEmpty).firstOrNull;
@@ -62,6 +95,11 @@ class TarjetaDerechohabiente {
           : [paciente.contactos.first.nombre, paciente.contactos.first.telefono].where((x) => x.trim().isNotEmpty).join(' · '),
       fechaNacimiento: paciente.fechaNacimiento,
       sexo: paciente.sexo,
+      nombre: paciente.nombre,
+      apellido: paciente.apellido,
+      segundoApellido: paciente.segundoApellido,
+      curp: paciente.curp,
+      telefono: paciente.telefono,
     );
   }
 }

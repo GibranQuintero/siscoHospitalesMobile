@@ -6,6 +6,7 @@ import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
 import '../widgets/comun.dart';
 import 'expediente_screen.dart';
+import 'referencias_screen.dart';
 
 class InicioScreen extends StatefulWidget {
   const InicioScreen({super.key, this.onVerAgenda});
@@ -29,7 +30,7 @@ class _InicioScreenState extends State<InicioScreen> {
   Widget build(BuildContext context) {
     final store = ConsultorioScope.of(context);
     final hoy = DateTime.now();
-    final citas = store.citasDelDia(hoy);
+    final citas = store.citasDelDia(hoy).where(store.citaVisible).toList();
     final consulta = _busqueda.text.trim();
     final resultados = consulta.isEmpty ? const [] : store.buscarPacientes(consulta);
     final sede = store.clinica.isNotEmpty ? store.clinica : store.titulo;
@@ -45,6 +46,10 @@ class _InicioScreenState extends State<InicioScreen> {
           const SizedBox(height: 12),
           if (store.error != null) ...[
             _ErrorApi(mensaje: store.error!, origen: store.origen),
+            const SizedBox(height: 12),
+          ],
+          if (!store.demostracion && !store.esAdministrador && store.medicoDeSesion == null) ...[
+            const Text('Tu usuario no está ligado a un médico de este contrato, así que no se muestra la agenda de otro profesional.', style: TextStyle(color: aviso, height: 1.35)),
             const SizedBox(height: 12),
           ],
           TextField(
@@ -74,7 +79,16 @@ class _InicioScreenState extends State<InicioScreen> {
                 ),
           ] else ...[
             _Resumen(store: store, hoy: hoy),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReferenciasScreen())),
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('Referencias e interconsultas'),
+              ),
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 const Expanded(child: Text('Citas de hoy', style: TextStyle(color: marino, fontSize: 18, fontWeight: FontWeight.w800))),
@@ -224,7 +238,7 @@ class _Resumen extends StatelessWidget {
                 Row(
                   children: [
                     Text(
-                      '${store.contarEstado(hoy, estado.$1)}',
+                      '${store.contarEstado(hoy, estado.$1, soloPropias: true)}',
                       style: TextStyle(color: estado.$1 == 'en_consulta' ? azul : marino, fontSize: 30, fontWeight: FontWeight.w800, height: 1),
                     ),
                     const Spacer(),

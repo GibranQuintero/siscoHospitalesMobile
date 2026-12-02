@@ -3,15 +3,17 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../camara.dart';
 import '../formato.dart';
 import '../models/consultorio.dart';
 import '../models/tarjeta_derechohabiente.dart';
 import '../state/consultorio_store.dart';
+import 'lector_qr_screen.dart';
 
 /// Cartera del derechohabiente, igual a la demo "Cartera SaludOMG · Plata":
 ///  - Al frente, la tarjeta de pago Plata Servicios Médicos.
@@ -177,7 +179,7 @@ class DatosCredencial {
     return (a + b).toUpperCase();
   }
 
-  String get codigo => 'SOMG|$afiliado|$poliza|${aseguradora.id}';
+  String get codigo => tarjeta.codigoIdentificacion;
 
   static DatosCredencial de(ConsultorioStore store, Paciente paciente, Aseguradora? elegida) {
     final tarjeta = TarjetaDerechohabiente.de(paciente);
@@ -275,19 +277,20 @@ class _WalletScreenState extends State<WalletScreen> {
               const _AvisoDemo(),
             ],
             const SizedBox(height: 18),
-            if (datos == null)
+            if (datos == null || paciente == null)
               const _Panel(child: Text('Elige tu expediente en Mis citas para ver tus tarjetas.', style: TextStyle(color: _muted)))
             else
               _Pila(
                 atras: _FotoPaciente(
                   expediente: datos.tarjeta.expediente,
+                  fotoServidor: paciente.foto,
                   builder: (foto) => CredencialFrente(datos: datos, foto: foto),
                 ),
                 frente: TarjetaPlata(terminacion: _pago.terminacion),
                 alTocarAtras: () => _abrir(
                   context,
                   DetalleCredencial(
-                    paciente: paciente!,
+                    paciente: paciente,
                     aseguradoraInicial: datos.aseguradora,
                     alCambiarAseguradora: (a) => _aseguradora = a,
                   ),
@@ -1167,6 +1170,7 @@ class CredencialReverso extends StatelessWidget {
                   Text(valor, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: _ui, fontSize: 11.5 * s, color: _tinta, height: 1.3)),
                 ],
               );
+          final lado = math.min(medidas.maxWidth * 0.58, medidas.maxHeight - 28 * s);
           return Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
@@ -1181,31 +1185,49 @@ class CredencialReverso extends StatelessWidget {
               children: [
                 Positioned(left: 0, right: 0, bottom: 0, height: 8 * s, child: ColoredBox(color: datos.aseguradora.color)),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(18 * s, 14 * s, 18 * s, 14 * s),
+                  padding: EdgeInsets.fromLTRB(12 * s, 10 * s, 12 * s, 14 * s),
                   child: Row(
                     children: [
+                      Material(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8 * s),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8 * s),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PantallaCodigo(
+                                titulo: datos.nombre,
+                                detalle: 'Expediente ${datos.tarjeta.expediente}',
+                                codigo: datos.codigo,
+                                pie: 'Es el mismo código que imprime el consultorio. Acércalo al lector.',
+                              ),
+                            ),
+                          ),
+                          child: QrImageView(
+                            data: datos.codigo,
+                            size: lado,
+                            backgroundColor: Colors.white,
+                            padding: EdgeInsets.all(lado * 0.06),
+                            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: _tinta),
+                            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: _tinta),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 10 * s),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             mini('Vigencia', datos.vigencia),
-                            SizedBox(height: 5 * s),
+                            SizedBox(height: 4 * s),
                             mini('Alergias', datos.alergias),
-                            SizedBox(height: 5 * s),
+                            SizedBox(height: 4 * s),
                             mini('Emergencia', datos.emergencia),
-                            SizedBox(height: 5 * s),
-                            mini('Cabina de la aseguradora', datos.aseguradora.cabina),
+                            SizedBox(height: 4 * s),
+                            mini('Cabina', datos.aseguradora.cabina),
                           ],
                         ),
-                      ),
-                      SizedBox(width: 12 * s),
-                      QrImageView(
-                        data: datos.codigo,
-                        size: 104 * s,
-                        padding: EdgeInsets.zero,
-                        eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: _tinta),
-                        dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: _tinta),
                       ),
                     ],
                   ),
@@ -1292,9 +1314,10 @@ class _Silueta extends CustomPainter {
 
 /// Lee la foto guardada en el teléfono para ese expediente y la entrega al [builder].
 class _FotoPaciente extends StatefulWidget {
-  const _FotoPaciente({required this.expediente, required this.builder});
+  const _FotoPaciente({required this.expediente, required this.fotoServidor, required this.builder});
 
   final String expediente;
+  final String fotoServidor;
   final Widget Function(Uint8List? foto) builder;
 
   @override
@@ -1306,7 +1329,7 @@ class _FotoPacienteState extends State<_FotoPaciente> {
 
   void _leer() {
     FotoCredencial.leer(widget.expediente).then((foto) {
-      if (mounted) setState(() => _foto = foto);
+      if (mounted) setState(() => _foto = foto ?? bytesDeFoto(widget.fotoServidor));
     });
   }
 
@@ -1375,7 +1398,7 @@ class _DetalleCredencialState extends State<DetalleCredencial> with SingleTicker
   void initState() {
     super.initState();
     FotoCredencial.leer(TarjetaDerechohabiente.de(widget.paciente).expediente).then((foto) {
-      if (mounted) setState(() => _foto = foto);
+      if (mounted) setState(() => _foto = foto ?? bytesDeFoto(widget.paciente.foto));
     });
   }
 
@@ -1393,9 +1416,22 @@ class _DetalleCredencialState extends State<DetalleCredencial> with SingleTicker
     }
   }
 
-  Future<void> _elegirFoto(String expediente) async {
-    final resultado = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
-    final bytes = resultado?.files.firstOrNull?.bytes;
+  Future<void> _elegirFoto(String expediente, ImageSource origen) async {
+    if (origen == ImageSource.camera) {
+      final permitida = await asegurarCamara(context);
+      if (!permitida || !mounted) return;
+    }
+    XFile? foto;
+    try {
+      foto = await ImagePicker().pickImage(source: origen, maxWidth: 1200, imageQuality: 80);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(origen == ImageSource.camera ? 'No se pudo abrir la cámara.' : 'No se pudo abrir la galería.')),
+      );
+      return;
+    }
+    final bytes = await foto?.readAsBytes();
     if (bytes == null) return;
     if (bytes.lengthInBytes > 2 * 1024 * 1024) {
       if (!mounted) return;
@@ -1403,12 +1439,24 @@ class _DetalleCredencialState extends State<DetalleCredencial> with SingleTicker
       return;
     }
     await FotoCredencial.guardar(expediente, bytes);
-    if (mounted) setState(() => _foto = bytes);
+    if (!mounted) return;
+    setState(() => _foto = bytes);
+    final store = ConsultorioScope.of(context);
+    final ok = await store.guardarFotoPaciente(widget.paciente.id, 'data:image/jpeg;base64,${base64Encode(bytes)}');
+    if (!mounted || ok || store.demostracion) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('La foto quedó en este teléfono. No se pudo guardar en la ficha.')));
   }
 
   Future<void> _quitarFoto(String expediente) async {
     await FotoCredencial.guardar(expediente, null);
-    if (mounted) setState(() => _foto = null);
+    if (!mounted) return;
+    final store = ConsultorioScope.of(context);
+    if (!store.demostracion && widget.paciente.foto.isNotEmpty) {
+      await store.guardarFotoPaciente(widget.paciente.id, '');
+    }
+    if (!mounted) return;
+    final actual = ConsultorioScope.of(context).porId(widget.paciente.id);
+    setState(() => _foto = bytesDeFoto(actual?.foto ?? ''));
   }
 
   @override
@@ -1442,7 +1490,7 @@ class _DetalleCredencialState extends State<DetalleCredencial> with SingleTicker
             ),
             const SizedBox(height: 18),
             const Text(
-              'Toque la credencial para ver el reverso con el código de identificación.',
+              'Toque la credencial para ver el reverso. Toque el código para ampliarlo y escanearlo.',
               textAlign: TextAlign.center,
               style: TextStyle(fontFamily: _ui, fontSize: 12.5, color: _muted),
             ),
@@ -1465,7 +1513,8 @@ class _DetalleCredencialState extends State<DetalleCredencial> with SingleTicker
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _Boton(texto: 'Elegir foto', primario: true, onPressed: () => _elegirFoto(d.tarjeta.expediente)),
+                        _Boton(texto: 'Tomar foto', primario: true, onPressed: () => _elegirFoto(d.tarjeta.expediente, ImageSource.camera)),
+                        _Boton(texto: 'Galería', onPressed: () => _elegirFoto(d.tarjeta.expediente, ImageSource.gallery)),
                         _Boton(texto: 'Quitar', onPressed: () => _quitarFoto(d.tarjeta.expediente)),
                       ],
                     ),
@@ -1474,7 +1523,7 @@ class _DetalleCredencialState extends State<DetalleCredencial> with SingleTicker
               ),
               const SizedBox(height: 12),
               const Text(
-                'La foto solo se guarda en este teléfono para la demo y aparece únicamente en la credencial.',
+                'Si la ficha ya tiene foto, se muestra aquí. Si eliges otra, se guarda en el teléfono y en el expediente. La tarjeta de pago sigue siendo de ejemplo.',
                 style: TextStyle(fontFamily: _ui, fontSize: 12.5, color: _muted),
               ),
             ],

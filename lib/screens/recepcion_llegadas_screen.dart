@@ -22,6 +22,10 @@ class RecepcionLlegadasScreen extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
+          if (store.error != null) ...[
+            Text(store.error!, style: const TextStyle(color: aviso, height: 1.35)),
+            const SizedBox(height: 8),
+          ],
           const Text('Llegadas', style: TextStyle(color: marino, fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(

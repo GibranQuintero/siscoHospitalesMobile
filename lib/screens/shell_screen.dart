@@ -1,13 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../services/huella.dart';
+import '../services/lectura_qr.dart';
+import '../services/notificaciones.dart';
 import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
 import 'admin_inicio_screen.dart';
+import 'ambulancias_screen.dart';
+import 'callcenter_screen.dart';
+import 'cirugias_screen.dart';
+import 'reserva_screen.dart';
 import 'agenda_screen.dart';
 import 'farmacia_screen.dart';
 import 'hospitales_screen.dart';
 import 'inicio_screen.dart';
 import 'laboratorio_screen.dart';
+import 'lector_qr_screen.dart';
 import 'medicos_screen.dart';
 import 'paciente_home_screen.dart';
 import 'pacientes_screen.dart';
@@ -49,8 +59,61 @@ class ShellScreen extends StatefulWidget {
   State<ShellScreen> createState() => _ShellScreenState();
 }
 
-class _ShellScreenState extends State<ShellScreen> {
+class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   var _indice = 0;
+  Timer? _reloj;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _reloj = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (!mounted) return;
+      final store = ConsultorioScope.of(context);
+      if (store.demostracion || store.cargando || store.sesion == null) return;
+      store.cargar();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ofrecerHuella());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _reloj?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    final store = ConsultorioScope.of(context);
+    if (store.demostracion || store.cargando || store.sesion == null) return;
+    store.cargar();
+  }
+
+  Future<void> _ofrecerHuella() async {
+    if (!mounted) return;
+    if (ConsultorioScope.of(context).demostracion) return;
+    if (!await Huella.puede() || await Huella.activa()) return;
+    final prefs = await Huella.yaPreguntada();
+    if (prefs || !mounted) return;
+    await Huella.marcarPreguntada();
+    if (!mounted) return;
+    final si = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: const Text('Entrar con huella'),
+        content: const Text('La próxima vez puedes abrir SISCO con tu huella o Face ID, sin escribir la contraseña.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(contexto, false), child: const Text('Ahora no')),
+          FilledButton(onPressed: () => Navigator.pop(contexto, true), child: const Text('Activar')),
+        ],
+      ),
+    );
+    if (si == true && await Huella.confirmar()) {
+      await Huella.activar(true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,8 +127,14 @@ class _ShellScreenState extends State<ShellScreen> {
       appBar: BarraGradiente(
         titulo: tituloModulo(modulo),
         actions: [
+          if (_leeQr(modulo))
+            BotonEncabezado(
+              tooltip: 'Leer código',
+              icono: Icons.qr_code_scanner,
+              onPressed: _leerCodigo,
+            ),
           BotonEncabezado(
-            tooltip: 'Propiedades',
+            tooltip: 'Cambiar módulo',
             icono: Icons.grid_view_rounded,
             onPressed: store.quitarModulo,
           ),
@@ -85,6 +154,7 @@ class _ShellScreenState extends State<ShellScreen> {
       body: Column(
         children: [
           if (store.cargando) const LinearProgressIndicator(minHeight: 2, color: cian, backgroundColor: encabezado),
+          if (store.citasNuevas.isNotEmpty) _Avisos(avisos: store.citasNuevas, onCerrar: store.cerrarAvisos),
           Expanded(child: IndexedStack(index: indice, children: pantallas)),
         ],
       ),
@@ -96,6 +166,31 @@ class _ShellScreenState extends State<ShellScreen> {
               destinations: destinos,
             ),
     );
+  }
+
+  bool _leeQr(ModuloApp modulo) {
+    switch (modulo) {
+      case ModuloApp.doctor:
+      case ModuloApp.farmacia:
+      case ModuloApp.laboratorio:
+      case ModuloApp.recepcion:
+      case ModuloApp.admin:
+      case ModuloApp.callcenter:
+        return true;
+      case ModuloApp.paciente:
+      case ModuloApp.ambulancias:
+      case ModuloApp.cirugia:
+        return false;
+    }
+  }
+
+  Future<void> _leerCodigo() async {
+    final crudo = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const LectorQrScreen()));
+    if (crudo == null || !mounted) return;
+    final store = ConsultorioScope.of(context);
+    final hallazgo = interpretarCodigo(crudo, pacientes: store.pacientes, consultas: store.consultas);
+    if (!mounted) return;
+    await aplicarLectura(context, store, hallazgo);
   }
 
   List<Widget> _pantallas(ModuloApp modulo) {
@@ -129,6 +224,12 @@ class _ShellScreenState extends State<ShellScreen> {
         return const [FarmaciaScreen()];
       case ModuloApp.laboratorio:
         return const [LaboratorioScreen()];
+      case ModuloApp.ambulancias:
+        return const [AmbulanciasScreen()];
+      case ModuloApp.cirugia:
+        return const [CirugiasScreen()];
+      case ModuloApp.callcenter:
+        return const [CallCenterScreen(), ReservaScreen()];
     }
   }
 
@@ -164,6 +265,54 @@ class _ShellScreenState extends State<ShellScreen> {
         return const [
           NavigationDestination(icon: Icon(Icons.biotech_outlined), selectedIcon: Icon(Icons.biotech), label: 'Órdenes'),
         ];
+      case ModuloApp.ambulancias:
+        return const [
+          NavigationDestination(icon: Icon(Icons.airport_shuttle_outlined), selectedIcon: Icon(Icons.airport_shuttle), label: 'Traslados'),
+        ];
+      case ModuloApp.cirugia:
+        return const [
+          NavigationDestination(icon: Icon(Icons.health_and_safety_outlined), selectedIcon: Icon(Icons.health_and_safety), label: 'Cirugías'),
+        ];
+      case ModuloApp.callcenter:
+        return const [
+          NavigationDestination(icon: Icon(Icons.support_agent_outlined), selectedIcon: Icon(Icons.support_agent), label: 'Llamada'),
+          NavigationDestination(icon: Icon(Icons.event_available_outlined), selectedIcon: Icon(Icons.event_available), label: 'Reserva'),
+        ];
     }
+  }
+}
+
+class _Avisos extends StatelessWidget {
+  const _Avisos({required this.avisos, required this.onCerrar});
+
+  final List<AvisoCita> avisos;
+  final VoidCallback onCerrar;
+
+  @override
+  Widget build(BuildContext context) {
+    final primero = avisos.first;
+    final extra = avisos.length > 1 ? ' y ${avisos.length - 1} más' : '';
+    return Material(
+      color: const Color(0xFF9F1239),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
+          children: [
+            const Icon(Icons.notifications_active_outlined, color: Colors.white),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${primero.titulo}$extra', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                  Text(primero.cuerpo, style: const TextStyle(color: Colors.white, height: 1.3)),
+                ],
+              ),
+            ),
+            IconButton(onPressed: onCerrar, icon: const Icon(Icons.close, color: Colors.white)),
+          ],
+        ),
+      ),
+    );
   }
 }

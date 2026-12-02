@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../acciones_cita.dart';
 import '../formato.dart';
+import '../models/consultorio.dart';
+import '../services/lectura_qr.dart';
 import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
 import '../widgets/comun.dart';
+import '../widgets/poliza_lectura.dart';
 import 'expediente_clinico.dart';
 import 'expediente_screen.dart';
+import 'lector_qr_screen.dart';
 
 class PacienteHomeScreen extends StatefulWidget {
   const PacienteHomeScreen({super.key, required this.onWallet});
@@ -33,10 +37,10 @@ class _PacienteHomeScreenState extends State<PacienteHomeScreen> {
     final store = ConsultorioScope.of(context);
     final paciente = _cambiando ? null : store.pacienteActivo;
     final consulta = _busqueda.text.trim().toLowerCase();
-    final candidatos = store.pacientes.where((item) {
-      if (consulta.isEmpty) return true;
-      return '${item.nombreCompleto} ${item.correo}'.toLowerCase().contains(consulta);
-    }).toList();
+    final muchos = store.pacientes.length > 24;
+    final candidatos = consulta.isEmpty
+        ? (muchos ? const <Paciente>[] : store.pacientes)
+        : store.pacientes.where((item) => '${item.nombreCompleto} ${item.correo} ${item.curp}'.toLowerCase().contains(consulta)).take(40).toList();
 
     return RefreshIndicator(
       color: azul,
@@ -53,6 +57,16 @@ class _PacienteHomeScreenState extends State<PacienteHomeScreen> {
             texto: 'Llamar a CAT (Soporte Directo)',
             icono: Icons.call_outlined,
             onPressed: () => llamarACat(context),
+            expandir: true,
+          ),
+          const SizedBox(height: 8),
+          BotonPastilla(
+            texto: 'Emergencia',
+            icono: Icons.emergency_outlined,
+            onPressed: paciente == null ? null : () => _emergencia(context, store, paciente.id, paciente.nombreCompleto),
+            fondo: const Color(0x1FBE123C),
+            borde: const Color(0x66BE123C),
+            color: const Color(0xFFBE123C),
             expandir: true,
           ),
           if (store.error != null) ...[
@@ -78,6 +92,8 @@ class _PacienteHomeScreenState extends State<PacienteHomeScreen> {
             const SizedBox(height: 12),
             if (store.pacientes.isEmpty)
               const AvisoVacio(texto: 'Todavía no hay expedientes en el consultorio.')
+            else if (consulta.isEmpty && muchos)
+              AvisoVacio(texto: 'Hay ${store.pacientes.length} expedientes. Escribe el nombre, el correo o la CURP.')
             else if (candidatos.isEmpty)
               const AvisoVacio(texto: 'Ningún expediente coincide con esa búsqueda.')
             else
@@ -102,6 +118,24 @@ class _PacienteHomeScreenState extends State<PacienteHomeScreen> {
               onWallet: widget.onWallet,
               onCambiar: () => setState(() => _cambiando = true),
             ),
+            const SizedBox(height: 12),
+            BotonPastilla(
+              texto: 'Mi identificación',
+              icono: Icons.qr_code_2,
+              expandir: true,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PantallaCodigo(
+                    titulo: paciente.nombreCompleto,
+                    detalle: 'Expediente ${paciente.id}',
+                    codigo: codigoPaciente(paciente),
+                    pie: 'Muéstralo en el hospital, el laboratorio o la farmacia para que te identifiquen.',
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            PolizaLectura(paciente: paciente),
             const SizedBox(height: 18),
             Row(
               children: [
@@ -124,6 +158,26 @@ class _PacienteHomeScreenState extends State<PacienteHomeScreen> {
           ],
         ],
       ),
+    );
+  }
+
+  Future<void> _emergencia(BuildContext context, ConsultorioStore store, String pacienteId, String nombre) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: const Text('Avisar una emergencia'),
+        content: const Text('Si hay riesgo para la vida, llama al 911. Este aviso llega al CAT de SISCO para que den seguimiento.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(contexto, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(contexto, true), child: const Text('Avisar al CAT')),
+        ],
+      ),
+    );
+    if (confirmar != true || !context.mounted) return;
+    final ok = await store.reportarUrgencia(pacienteId, 'El derechohabiente $nombre pidió ayuda de emergencia desde la aplicación.');
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? 'El CAT ya tiene el aviso de emergencia.' : (store.error ?? 'No se pudo avisar al CAT.'))),
     );
   }
 

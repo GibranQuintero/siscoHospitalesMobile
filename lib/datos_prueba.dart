@@ -1,3 +1,4 @@
+import 'models/agenda_libre.dart';
 import 'models/consultorio.dart';
 
 class DatosPrueba {
@@ -64,6 +65,25 @@ class DatosPrueba {
         seguros: [SeguroPaciente(aseguradora: 'INDEP', afiliado: 'DH-1003', certificado: 'PX-1003', vigenciaHasta: '2027-03-31')],
         contactos: [],
         regionIndep: 'Norte',
+      ),
+      Paciente(
+        id: 'p-dora',
+        nombre: 'Dora',
+        apellido: 'León',
+        segundoApellido: '',
+        alias: '',
+        curp: 'LEOD850101MDFRNN04',
+        telefono: '5551005006',
+        correo: 'dora.leon@ejemplo.local',
+        sexo: 'Femenino',
+        fechaNacimiento: '1985-01-01',
+        tipoSangre: 'O+',
+        direccion: 'Puebla',
+        ocupacion: '',
+        alergias: [],
+        seguros: [],
+        contactos: [ContactoEmergencia(nombre: 'Luis León', parentesco: 'Hermano', telefono: '5551005007')],
+        regionIndep: 'Centro',
       ),
     ];
   }
@@ -196,6 +216,42 @@ class DatosPrueba {
         origen: 'agenda',
         creadoPor: 'Personal de apoyo',
       ),
+      Cita(
+        id: 'c-ina',
+        pacienteId: 'p-dora',
+        clinica: 'Consultorio Roma',
+        inicio: hora(-1, 9, 0),
+        fin: hora(-1, 9, 30),
+        estado: 'inasistencia',
+        motivo: 'Control que no se presentó',
+        notas: '',
+        videollamada: false,
+        videollamadaUrl: '',
+        pacienteNuevo: false,
+        folio: 'C-1008',
+        tipoServicio: 'Médico general',
+        medicoId: 'm-1',
+        origen: 'agenda',
+        creadoPor: 'Personal de apoyo',
+      ),
+    ];
+  }
+
+  static List<ReferenciaCampo> referencias() {
+    return const [
+      ReferenciaCampo(
+        id: 'rf-1',
+        folio: 'RF-1001',
+        tipo: 'referencia',
+        pacienteId: 'p-ana',
+        especialidadDestino: 'Cardiología',
+        motivo: 'Soplo a valoración',
+        resumenClinico: 'Control de hipertensión. Se escucha soplo.',
+        estatus: 'solicitada',
+        medicoSolicitaId: 'm-1',
+        hospitalDestinoId: 'h-valle',
+        urgencia: 'ordinaria',
+      ),
     ];
   }
 
@@ -215,6 +271,8 @@ class DatosPrueba {
         correo: 'roma@ejemplo.local',
         direccion: 'Av. Álvaro Obregón 100',
         estatus: 'Activo',
+        latitud: 19.4162,
+        longitud: -99.1718,
       ),
       HospitalRed(
         id: 'h-valle',
@@ -395,6 +453,57 @@ class DatosPrueba {
           ),
         ],
       ),
+    ];
+  }
+
+  static List<TrasladoCampo> traslados() {
+    return const [
+      TrasladoCampo(
+        id: 't-1',
+        folio: 'TR-1001',
+        pacienteId: 'p-ana',
+        motivo: 'Valoración en urgencias',
+        estatus: 'solicitado',
+        direccion: 'Roma Norte, Ciudad de México',
+        hospitalAmbulanciaId: 'h-roma',
+        referencia: 'Frente al parque Río de Janeiro',
+        telefonoContacto: '5551002001',
+        latitud: 19.4194,
+        longitud: -99.1626,
+      ),
+    ];
+  }
+
+  static List<CirugiaCampo> cirugias() {
+    return const [
+      CirugiaCampo(
+        id: 'cx-1',
+        folio: 'CX-1001',
+        pacienteId: 'p-bruno',
+        concepto: 'Artroscopía de rodilla',
+        estatus: 'programada',
+        fechaProgramada: '2026-11-26T08:00',
+        hospitalId: 'h-valle',
+      ),
+    ];
+  }
+
+  static List<AgendaMedico> agendas() {
+    const dias = [1, 2, 3, 4, 5];
+    return [
+      for (final dia in dias) ...[
+        AgendaMedico(id: 'ag-m1-roma-$dia', medicoId: 'm-1', hospitalId: 'h-roma', dia: dia, inicio: '09:00', fin: '14:00', duracionMin: 30),
+        AgendaMedico(id: 'ag-m1-valle-$dia', medicoId: 'm-1', hospitalId: 'h-valle', dia: dia, inicio: '15:00', fin: '18:00', duracionMin: 30),
+        AgendaMedico(id: 'ag-m2-roma-$dia', medicoId: 'm-2', hospitalId: 'h-roma', dia: dia, inicio: '09:00', fin: '13:00', duracionMin: 30),
+        AgendaMedico(id: 'ag-m3-valle-$dia', medicoId: 'm-3', hospitalId: 'h-valle', dia: dia, inicio: '10:00', fin: '14:00', duracionMin: 30),
+      ],
+    ];
+  }
+
+  static List<CuponBeneficio> cupones() {
+    return const [
+      CuponBeneficio(id: 'b-1', codigo: 'LAB10', descripcion: '10% en estudios de laboratorio de la red', porcentaje: '10', activo: true),
+      CuponBeneficio(id: 'b-2', codigo: 'FARMA', descripcion: 'Descuento en farmacia de convenio', porcentaje: '15', activo: true),
     ];
   }
 

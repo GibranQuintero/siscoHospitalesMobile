@@ -240,6 +240,10 @@ class CitaTarjeta extends StatelessWidget {
                   ),
                 ],
               ),
+              if (pasoRecorrido(cita.estado) >= 0) ...[
+                const SizedBox(height: 10),
+                _Recorrido(paso: pasoRecorrido(cita.estado)),
+              ],
               if (onMeet != null || onCat != null) ...[
                 const SizedBox(height: 12),
                 Wrap(
@@ -337,6 +341,36 @@ class PacienteTarjeta extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Recorrido extends StatelessWidget {
+  const _Recorrido({required this.paso});
+
+  final int paso;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < pasosRecorrido.length; i++) ...[
+          if (i > 0) Expanded(child: Container(height: 2, color: i <= paso ? azul : linea)),
+          Column(
+            children: [
+              Container(
+                width: 18,
+                height: 18,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: i <= paso ? azul : const Color(0xFFE8EEF5), shape: BoxShape.circle),
+                child: Text('${i + 1}', style: TextStyle(color: i <= paso ? Colors.white : suave, fontSize: 10, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 2),
+              Text(pasosRecorrido[i], style: TextStyle(color: i == paso ? marino : suave, fontSize: 9, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

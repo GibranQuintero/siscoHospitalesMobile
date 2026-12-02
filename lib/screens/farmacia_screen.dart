@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../evidencia.dart';
 import '../formato.dart';
 import '../models/consultorio.dart';
+import '../services/lectura_qr.dart';
 import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
 import '../widgets/comun.dart';
+import 'lector_qr_screen.dart';
 
 class FarmaciaScreen extends StatefulWidget {
   const FarmaciaScreen({super.key});
@@ -17,6 +19,19 @@ class FarmaciaScreen extends StatefulWidget {
 class _FarmaciaScreenState extends State<FarmaciaScreen> {
   var _filtro = 'pendientes';
   var _abiertaId = '';
+  var _pacienteFoco = '';
+  var _sello = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final foco = ConsultorioScope.of(context).focoQr;
+    if (foco == null || foco.sello == _sello) return;
+    _sello = foco.sello;
+    _pacienteFoco = foco.pacienteId;
+    _filtro = 'todas';
+    if (foco.consultaId.isNotEmpty) _abiertaId = foco.consultaId;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,14 +46,32 @@ class _FarmaciaScreenState extends State<FarmaciaScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
+          if (store.error != null) ...[
+            Text(store.error!, style: const TextStyle(color: aviso, height: 1.35)),
+            const SizedBox(height: 8),
+          ],
           if (abierta == null) ...[
             const Text('Recetas', style: TextStyle(color: marino, fontSize: 22, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             const Text(
-              'Marca cada medicamento como surtido o no surtido y adjunta la evidencia. El cambio queda en este teléfono.',
+              'Marca cada medicamento como surtido o no surtido y adjunta la evidencia. El surtido se guarda en la consulta.',
               style: TextStyle(color: suave, height: 1.35),
             ),
             const SizedBox(height: 12),
+            if (_pacienteFoco.isNotEmpty) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Recetas de ${store.nombrePaciente(_pacienteFoco)}',
+                      style: const TextStyle(color: marino, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  TextButton(onPressed: () => setState(() => _pacienteFoco = ''), child: const Text('Ver todas')),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
             _Filtros(
               opciones: const [('pendientes', 'Pendientes'), ('cerradas', 'Cerradas'), ('todas', 'Todas')],
               activo: _filtro,
@@ -80,6 +113,7 @@ class _FarmaciaScreenState extends State<FarmaciaScreen> {
   List<ConsultaClinica> _recetas(ConsultorioStore store) {
     return store.consultas.where((consulta) {
       if (consulta.medicamentos.isEmpty) return false;
+      if (_pacienteFoco.isNotEmpty && consulta.pacienteId != _pacienteFoco) return false;
       if (_filtro == 'pendientes') return !consulta.recetaCerrada;
       if (_filtro == 'cerradas') return consulta.recetaCerrada;
       return true;
@@ -113,6 +147,21 @@ class _RecetaAbierta extends StatelessWidget {
         Text('Receta $folio', style: const TextStyle(color: marino, fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         Text(paciente, style: const TextStyle(color: suave)),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => PantallaCodigo(
+                titulo: 'Receta $folio',
+                detalle: paciente,
+                codigo: codigoReceta(consulta),
+                pie: 'Este código identifica al derechohabiente y a esta receta.',
+              ),
+            ),
+          ),
+          icon: const Icon(Icons.qr_code_2),
+          label: const Text('Código de la receta'),
+        ),
         const SizedBox(height: 12),
         for (var i = 0; i < consulta.medicamentos.length; i++)
           Padding(

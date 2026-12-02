@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/consultorio_api.dart';
+import '../services/huella.dart';
 import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
 import '../widgets/comun.dart';
@@ -191,6 +192,83 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class PantallaHuella extends StatefulWidget {
+  const PantallaHuella({super.key, required this.onListo, required this.onContrasena});
+
+  final VoidCallback onListo;
+  final VoidCallback onContrasena;
+
+  @override
+  State<PantallaHuella> createState() => _PantallaHuellaState();
+}
+
+class _PantallaHuellaState extends State<PantallaHuella> {
+  var _ocupado = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _entrar());
+  }
+
+  Future<void> _entrar() async {
+    if (_ocupado) return;
+    setState(() {
+      _ocupado = true;
+      _error = null;
+    });
+    final ok = await Huella.confirmar();
+    if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _ocupado = false;
+        _error = 'No se reconoció la huella.';
+      });
+      return;
+    }
+    final store = ConsultorioScope.of(context);
+    await store.restaurar();
+    await store.cargar();
+    if (mounted) widget.onListo();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: fondo,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              const Icon(Icons.fingerprint, size: 72, color: azul),
+              const SizedBox(height: 16),
+              const Text('Entrar con huella', textAlign: TextAlign.center, style: TextStyle(color: marino, fontSize: 26, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              const Text('Confirma tu identidad para abrir tu agenda.', textAlign: TextAlign.center, style: TextStyle(color: gris)),
+              if (_error != null) ...[
+                const SizedBox(height: 16),
+                Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFBE123C))),
+              ],
+              const Spacer(),
+              BotonPastilla(
+                texto: _ocupado ? 'Esperando…' : 'Usar huella',
+                icono: Icons.fingerprint,
+                onPressed: _ocupado ? null : _entrar,
+                expandir: true,
+              ),
+              TextButton(onPressed: _ocupado ? null : widget.onContrasena, child: const Text('Usar contraseña')),
+            ],
+          ),
+        ),
       ),
     );
   }

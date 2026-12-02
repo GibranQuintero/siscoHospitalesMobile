@@ -67,6 +67,24 @@ const gradienteRecepcion = LinearGradient(
   colors: [Color(0xFF0F766E), Color(0xFF2DD4BF)],
 );
 
+const gradienteAmbulancia = LinearGradient(
+  begin: Alignment.bottomLeft,
+  end: Alignment.topRight,
+  colors: [Color(0xFF9F1239), Color(0xFFFB7185)],
+);
+
+const gradienteCallcenter = LinearGradient(
+  begin: Alignment.bottomLeft,
+  end: Alignment.topRight,
+  colors: [Color(0xFF1D4ED8), Color(0xFF38BDF8)],
+);
+
+const gradienteCirugia = LinearGradient(
+  begin: Alignment.bottomLeft,
+  end: Alignment.topRight,
+  colors: [Color(0xFF1E3A8A), Color(0xFF60A5FA)],
+);
+
 ThemeData siscoTheme() {
   const titulo = TextStyle(color: texto, fontWeight: FontWeight.w800);
   return ThemeData(

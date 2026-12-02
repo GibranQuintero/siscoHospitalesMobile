@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/consultorio.dart';
 import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
 import '../widgets/comun.dart';
@@ -24,7 +25,10 @@ class _PacientesScreenState extends State<PacientesScreen> {
   @override
   Widget build(BuildContext context) {
     final store = ConsultorioScope.of(context);
-    final pacientes = store.buscarPacientes(_busqueda.text);
+    final base = store.modulo == ModuloApp.doctor ? store.pacientesVisibles : store.pacientes;
+    final consulta = _busqueda.text.trim();
+    final muchos = base.length > 24;
+    final pacientes = consulta.isEmpty && muchos ? const <Paciente>[] : store.buscarPacientes(consulta);
 
     return RefreshIndicator(
       color: azul,
@@ -36,7 +40,7 @@ class _PacientesScreenState extends State<PacientesScreen> {
           Row(
             children: [
               const Expanded(child: Text('Expedientes', style: TextStyle(color: marino, fontSize: 22, fontWeight: FontWeight.w800))),
-              Text('${store.pacientes.length} Registros', style: const TextStyle(color: suave, fontWeight: FontWeight.w600)),
+              Text('${store.pacientesVisibles.length} Registros', style: const TextStyle(color: suave, fontWeight: FontWeight.w600)),
             ],
           ),
           const SizedBox(height: 12),
@@ -49,7 +53,13 @@ class _PacientesScreenState extends State<PacientesScreen> {
           if (store.cargando && store.pacientes.isEmpty)
             const Padding(padding: EdgeInsets.symmetric(vertical: 28), child: Center(child: CircularProgressIndicator()))
           else if (pacientes.isEmpty)
-            const AvisoVacio(texto: 'No hay expedientes con ese criterio.')
+            AvisoVacio(
+              texto: consulta.isEmpty && muchos
+                  ? 'Hay ${base.length} expedientes. Escribe nombre, correo, CURP o región.'
+                  : store.modulo == ModuloApp.doctor && store.medicoDeSesion == null && !store.esAdministrador
+                      ? 'Tu usuario no está ligado a un médico de este contrato.'
+                      : 'No hay expedientes con ese criterio.',
+            )
           else
             for (final paciente in pacientes)
               Padding(

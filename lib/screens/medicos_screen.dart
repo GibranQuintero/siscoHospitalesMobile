@@ -1,16 +1,36 @@
 import 'package:flutter/material.dart';
 
 import '../enlaces.dart';
+import '../formato.dart';
 import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
 import '../widgets/comun.dart';
 
-class MedicosScreen extends StatelessWidget {
+class MedicosScreen extends StatefulWidget {
   const MedicosScreen({super.key});
+
+  @override
+  State<MedicosScreen> createState() => _MedicosScreenState();
+}
+
+class _MedicosScreenState extends State<MedicosScreen> {
+  final _busqueda = TextEditingController();
+
+  @override
+  void dispose() {
+    _busqueda.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = ConsultorioScope.of(context);
+    final consulta = limpio(_busqueda.text.trim());
+    final muchos = store.medicos.length > 24;
+    final medicos = store.medicos.where((medico) {
+      if (consulta.isEmpty) return !muchos;
+      return limpio('${medico.nombreCompleto} ${medico.cedula} ${medico.especialidad} ${medico.correo}').contains(consulta);
+    }).take(40).toList();
 
     return RefreshIndicator(
       color: azul,
@@ -23,10 +43,16 @@ class MedicosScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Text('${store.medicos.length} en la red', style: const TextStyle(color: suave)),
           const SizedBox(height: 12),
-          if (store.medicos.isEmpty)
-            const AvisoVacio(texto: 'No hay médicos cargados.')
+          TextField(
+            controller: _busqueda,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(hintText: 'Buscar médico, cédula o especialidad', prefixIcon: Icon(Icons.search)),
+          ),
+          const SizedBox(height: 12),
+          if (medicos.isEmpty)
+            AvisoVacio(texto: consulta.isEmpty && muchos ? 'Hay ${store.medicos.length} médicos. Escribe el nombre o la cédula.' : 'No hay médicos con ese criterio.')
           else
-            for (final medico in store.medicos)
+            for (final medico in medicos)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Container(

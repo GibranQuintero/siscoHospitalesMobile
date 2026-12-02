@@ -28,11 +28,12 @@ class _HospitalesScreenState extends State<HospitalesScreen> {
   Widget build(BuildContext context) {
     final store = ConsultorioScope.of(context);
     final consulta = limpio(_busqueda.text.trim());
+    final muchos = store.hospitales.length > 24;
     final hospitales = store.hospitales.where((hospital) {
       if (_tipo.isNotEmpty && hospital.tipo != _tipo) return false;
-      if (consulta.isEmpty) return true;
-      return limpio('${hospital.nombre} ${hospital.ciudad}').contains(consulta);
-    }).toList();
+      if (consulta.isEmpty) return !muchos || _tipo.isNotEmpty;
+      return limpio('${hospital.nombre} ${hospital.ciudad} ${hospital.direccion}').contains(consulta);
+    }).take(40).toList();
 
     return RefreshIndicator(
       color: azul,
@@ -66,7 +67,11 @@ class _HospitalesScreenState extends State<HospitalesScreen> {
           if (store.cargando && store.hospitales.isEmpty)
             const Padding(padding: EdgeInsets.symmetric(vertical: 28), child: Center(child: CircularProgressIndicator()))
           else if (hospitales.isEmpty)
-            const AvisoVacio(texto: 'No hay sedes con ese criterio.')
+            AvisoVacio(
+              texto: consulta.isEmpty && muchos
+                  ? 'Hay ${store.hospitales.length} sedes. Escribe el nombre o la ciudad. La búsqueda es sobre la red ya cargada.'
+                  : 'No hay sedes con ese criterio.',
+            )
           else
             for (final hospital in hospitales)
               Padding(

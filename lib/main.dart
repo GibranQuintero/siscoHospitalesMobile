@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'camara.dart';
 import 'screens/login_screen.dart';
 import 'screens/modulos_screen.dart';
 import 'screens/shell_screen.dart';
+import 'services/huella.dart';
+import 'services/sesion.dart';
 import 'state/consultorio_store.dart';
 import 'theme/sisco_theme.dart';
 
@@ -25,6 +28,8 @@ class SiscoApp extends StatefulWidget {
 
 class _SiscoAppState extends State<SiscoApp> {
   late final ConsultorioStore _store;
+  var _revisado = false;
+  var _conHuella = false;
 
   @override
   void initState() {
@@ -36,6 +41,21 @@ class _SiscoAppState extends State<SiscoApp> {
     if (widget.omitirLogin && widget.autoCargar && !widget.demostracion) {
       _store.cargar();
     }
+    _puerta();
+  }
+
+  Future<void> _puerta() async {
+    if (widget.demostracion || widget.omitirLogin) {
+      if (mounted) setState(() => _revisado = true);
+      return;
+    }
+    final sesion = await Sesion.leer();
+    final huella = await Huella.activa();
+    if (!mounted) return;
+    setState(() {
+      _conHuella = sesion != null && huella;
+      _revisado = true;
+    });
   }
 
   void _alCambiar() {
@@ -55,16 +75,26 @@ class _SiscoAppState extends State<SiscoApp> {
     return ConsultorioScope(
       store: _store,
       child: MaterialApp(
+        navigatorKey: navegadorSisco,
         title: nombreAplicacion,
         debugShowCheckedModeBanner: false,
         theme: siscoTheme(),
-        home: !_store.listo
+        builder: (context, child) => PermisosDelTelefono(
+          activo: !widget.demostracion && entro && _revisado && !_conHuella,
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: !_store.listo || !_revisado
             ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-            : !entro
-                ? const LoginScreen()
-                : _store.modulo == null
-                    ? const ModulosScreen()
-                    : const ShellScreen(),
+            : _conHuella
+                ? PantallaHuella(
+                    onListo: () => setState(() => _conHuella = false),
+                    onContrasena: () => setState(() => _conHuella = false),
+                  )
+                : !entro
+                    ? const LoginScreen()
+                    : _store.modulo == null
+                        ? const ModulosScreen()
+                        : const ShellScreen(),
       ),
     );
   }

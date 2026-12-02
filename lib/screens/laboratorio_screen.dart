@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../evidencia.dart';
 import '../formato.dart';
 import '../models/consultorio.dart';
+import '../services/lectura_qr.dart';
 import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
 import '../widgets/comun.dart';
+import 'lector_qr_screen.dart';
 
 class LaboratorioScreen extends StatefulWidget {
   const LaboratorioScreen({super.key});
@@ -17,6 +19,21 @@ class LaboratorioScreen extends StatefulWidget {
 class _LaboratorioScreenState extends State<LaboratorioScreen> {
   var _filtro = 'abiertas';
   var _tipo = '';
+  var _pacienteFoco = '';
+  var _ordenFoco = '';
+  var _sello = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final foco = ConsultorioScope.of(context).focoQr;
+    if (foco == null || foco.sello == _sello) return;
+    _sello = foco.sello;
+    _pacienteFoco = foco.pacienteId;
+    _ordenFoco = foco.ordenId;
+    _filtro = 'todas';
+    _tipo = '';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,10 +47,14 @@ class _LaboratorioScreenState extends State<LaboratorioScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
+          if (store.error != null) ...[
+            Text(store.error!, style: const TextStyle(color: aviso, height: 1.35)),
+            const SizedBox(height: 8),
+          ],
           const Text('Órdenes', style: TextStyle(color: marino, fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           const Text(
-            'Aprueba el estudio, escribe el resultado y sube la evidencia. Laboratorio usa folio LB y gabinete folio GB. El cambio queda en este teléfono.',
+            'Aprueba el estudio, escribe el resultado y sube la evidencia. Laboratorio usa folio LB y gabinete folio GB. El resultado se guarda en la consulta.',
             style: TextStyle(color: suave, height: 1.35),
           ),
           const SizedBox(height: 12),
@@ -55,13 +76,33 @@ class _LaboratorioScreenState extends State<LaboratorioScreen> {
             ],
           ),
           const SizedBox(height: 14),
+          if (_pacienteFoco.isNotEmpty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Estudios de ${store.nombrePaciente(_pacienteFoco)}',
+                    style: const TextStyle(color: marino, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _pacienteFoco = '';
+                    _ordenFoco = '';
+                  }),
+                  child: const Text('Ver todos'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           if (filas.isEmpty)
             const AvisoVacio(texto: 'No hay estudios en este filtro. Aparecen cuando el médico los solicita en la consulta.')
           else
             for (final fila in filas)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _OrdenTarjeta(fila: fila),
+                child: _OrdenTarjeta(fila: fila, resaltada: _ordenFoco.isNotEmpty && fila.orden.id == _ordenFoco),
               ),
         ],
       ),
@@ -72,10 +113,11 @@ class _LaboratorioScreenState extends State<LaboratorioScreen> {
     final salida = <_FilaOrden>[];
     for (final consulta in store.consultas) {
       for (final orden in consulta.ordenes) {
+        if (_pacienteFoco.isNotEmpty && consulta.pacienteId != _pacienteFoco) continue;
         if (_tipo.isNotEmpty && orden.tipo != _tipo) continue;
         if (_filtro == 'abiertas' && orden.cerrada) continue;
         if (_filtro == 'cerradas' && !orden.cerrada) continue;
-        salida.add(_FilaOrden(consultaId: consulta.id, paciente: store.nombrePaciente(consulta.pacienteId), orden: orden));
+        salida.add(_FilaOrden(consultaId: consulta.id, pacienteId: consulta.pacienteId, paciente: store.nombrePaciente(consulta.pacienteId), orden: orden));
       }
     }
     return salida;
@@ -83,17 +125,19 @@ class _LaboratorioScreenState extends State<LaboratorioScreen> {
 }
 
 class _FilaOrden {
-  const _FilaOrden({required this.consultaId, required this.paciente, required this.orden});
+  const _FilaOrden({required this.consultaId, required this.pacienteId, required this.paciente, required this.orden});
 
   final String consultaId;
+  final String pacienteId;
   final String paciente;
   final OrdenEstudio orden;
 }
 
 class _OrdenTarjeta extends StatelessWidget {
-  const _OrdenTarjeta({required this.fila});
+  const _OrdenTarjeta({required this.fila, required this.resaltada});
 
   final _FilaOrden fila;
+  final bool resaltada;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +147,12 @@ class _OrdenTarjeta extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
-      decoration: tarjeta(),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: resaltada ? azul : linea, width: resaltada ? 2 : 1),
+        boxShadow: const [BoxShadow(color: Color(0x140F172A), blurRadius: 18, offset: Offset(0, 6))],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -113,6 +162,21 @@ class _OrdenTarjeta extends StatelessWidget {
           const SizedBox(height: 2),
           Text(orden.concepto, style: const TextStyle(color: texto, fontSize: 16, fontWeight: FontWeight.w800)),
           Text(fila.paciente, style: const TextStyle(color: suave)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PantallaCodigo(
+                  titulo: orden.concepto,
+                  detalle: fila.paciente,
+                  codigo: codigoEstudio(fila.pacienteId, orden),
+                  pie: 'Este código identifica al derechohabiente y a este estudio.',
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.qr_code_2),
+            label: const Text('Código del estudio'),
+          ),
           if (orden.indicacion.isNotEmpty) Text(orden.indicacion, style: const TextStyle(color: gris, fontSize: 13)),
           if (orden.lugar.isNotEmpty) Text(orden.lugar, style: const TextStyle(color: suave, fontSize: 13)),
           const SizedBox(height: 10),

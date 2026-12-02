@@ -118,6 +118,47 @@ class ConsultorioApi {
     }
   }
 
+  Future<Map<String, dynamic>> post(String ruta, Map<String, dynamic> cuerpo) async {
+    final uri = Uri.parse('${origen}api/saludomg$ruta');
+    try {
+      final respuesta = await http
+          .post(uri, headers: {..._cabeceras, 'Content-Type': 'application/json'}, body: jsonEncode(cuerpo))
+          .timeout(const Duration(seconds: 40));
+      if (respuesta.statusCode >= 400) {
+        throw ConsultorioException(_mensajeHttp(respuesta.statusCode, respuesta.body, ruta));
+      }
+      if (respuesta.body.trim().isEmpty) return {};
+      final decodificado = jsonDecode(respuesta.body);
+      if (decodificado is Map<String, dynamic>) return decodificado;
+      if (decodificado is Map) return Map<String, dynamic>.from(decodificado);
+      return {};
+    } on ConsultorioException {
+      rethrow;
+    } on TimeoutException {
+      throw ConsultorioException('El API tardó demasiado en guardar.');
+    } on SocketException {
+      throw ConsultorioException('No hay conexión con el API para guardar.');
+    }
+  }
+
+  Future<void> put(String ruta, Map<String, dynamic> cuerpo) async {
+    final uri = Uri.parse('${origen}api/saludomg$ruta');
+    try {
+      final respuesta = await http
+          .put(uri, headers: {..._cabeceras, 'Content-Type': 'application/json'}, body: jsonEncode(cuerpo))
+          .timeout(const Duration(seconds: 40));
+      if (respuesta.statusCode >= 400) {
+        throw ConsultorioException(_mensajeHttp(respuesta.statusCode, respuesta.body, ruta));
+      }
+    } on ConsultorioException {
+      rethrow;
+    } on TimeoutException {
+      throw ConsultorioException('El API tardó demasiado en guardar.');
+    } on SocketException {
+      throw ConsultorioException('No hay conexión con el API para guardar.');
+    }
+  }
+
   Future<Map<String, dynamic>> get(String ruta) async {
     final uri = Uri.parse('${origen}api/saludomg$ruta');
     try {

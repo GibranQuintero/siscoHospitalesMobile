@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../formato.dart';
 import '../state/consultorio_store.dart';
 import '../theme/sisco_theme.dart';
+import 'referencias_screen.dart';
 
 class AdminInicioScreen extends StatelessWidget {
   const AdminInicioScreen({super.key, this.onMedicos, this.onHospitales});
@@ -69,6 +70,13 @@ class AdminInicioScreen extends StatelessWidget {
             titulo: 'Directorio Médico y Tarifas',
             detalle: 'Convenios de especialistas',
             onTap: onMedicos,
+          ),
+          _Gestion(
+            icono: Icons.swap_horiz,
+            gradiente: gradienteDoctor,
+            titulo: 'Referencias e interconsultas',
+            detalle: '${store.referencias.where((item) => item.abierta).length} abiertas',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReferenciasScreen())),
           ),
           _Gestion(
             icono: Icons.person_add_alt_1_outlined,

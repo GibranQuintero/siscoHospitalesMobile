@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 const dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const meses = [
   'enero',
@@ -200,6 +203,73 @@ String etiquetaEstado(String estado) {
     'terminada': 'Terminada',
     'cancelada': 'Cancelada',
     'inasistencia': 'Inasistencia',
+  };
+  return mapa[estado] ?? estado.replaceAll('_', ' ');
+}
+
+/// La ficha guarda la foto como data URL o como base64. Una URL http se deja para otro visor.
+Uint8List? bytesDeFoto(String foto) {
+  final texto = foto.trim();
+  if (texto.isEmpty || texto.startsWith('http://') || texto.startsWith('https://')) return null;
+  final coma = texto.indexOf(',');
+  final carga = texto.startsWith('data:') && coma >= 0 ? texto.substring(coma + 1) : texto;
+  try {
+    return base64Decode(carga);
+  } catch (_) {
+    return null;
+  }
+}
+
+String etiquetaTraslado(String estado) {
+  const mapa = {
+    'solicitado': 'Solicitado',
+    'asignado': 'Ambulancia asignada',
+    'en_camino': 'En camino',
+    'entregado': 'Llegó al destino',
+    'cerrado': 'Cerrado',
+    'cancelado': 'Cancelado',
+    'no_realizado': 'No realizado',
+  };
+  return mapa[estado] ?? estado.replaceAll('_', ' ');
+}
+
+const pasosRecorrido = ['Agenda', 'Llegada', 'Consulta', 'Término'];
+
+/// Paso visible de la cita. Negativo cuando la cita ya no recorre (cancelada o inasistencia).
+int pasoRecorrido(String estado) {
+  switch (estado) {
+    case 'terminada':
+      return 3;
+    case 'en_consulta':
+      return 2;
+    case 'confirmada':
+      return 1;
+    case 'no_confirmada':
+      return 0;
+    default:
+      return -1;
+  }
+}
+
+String etiquetaReferencia(String estado) {
+  const mapa = {
+    'solicitada': 'Solicitada',
+    'recibida': 'Recibida',
+    'atendida': 'Atendida',
+    'contrarreferida': 'Con respuesta',
+    'cerrada': 'Cerrada',
+    'rechazada': 'Rechazada',
+    'cancelada': 'Cancelada',
+  };
+  return mapa[estado] ?? estado.replaceAll('_', ' ');
+}
+
+String etiquetaCirugia(String estado) {
+  const mapa = {
+    'programada': 'Programada',
+    'realizada': 'Realizada',
+    'cerrada': 'Cerrada',
+    'cancelada': 'Cancelada',
   };
   return mapa[estado] ?? estado.replaceAll('_', ' ');
 }

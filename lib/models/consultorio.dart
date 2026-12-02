@@ -1,4 +1,5 @@
 import '../formato.dart';
+import 'hoja_ingreso.dart';
 
 class SeguroPaciente {
   const SeguroPaciente({
@@ -62,6 +63,9 @@ class Paciente {
     required this.seguros,
     required this.contactos,
     this.regionIndep = '',
+    this.foto = '',
+    this.usuarioSisco = '',
+    this.medicoId = '',
   });
 
   final String id;
@@ -81,6 +85,9 @@ class Paciente {
   final List<SeguroPaciente> seguros;
   final List<ContactoEmergencia> contactos;
   final String regionIndep;
+  final String foto;
+  final String usuarioSisco;
+  final String medicoId;
 
   String get nombreCompleto {
     return [nombre, apellido, segundoApellido].where((parte) => parte.trim().isNotEmpty).join(' ');
@@ -129,6 +136,9 @@ class Paciente {
       seguros: seguros,
       contactos: lista(json['contactosEmergencia'], ContactoEmergencia.fromJson),
       regionIndep: cadena(json['regionIndep']).isNotEmpty ? cadena(json['regionIndep']) : cadena(json['region']),
+      foto: cadena(json['foto']).isNotEmpty ? cadena(json['foto']) : cadena(json['Foto']),
+      usuarioSisco: cadena(json['usuarioSisco']),
+      medicoId: cadena(json['medicoId']),
     );
   }
 }
@@ -235,6 +245,9 @@ class HospitalRed {
     required this.correo,
     required this.direccion,
     required this.estatus,
+    this.latitud,
+    this.longitud,
+    this.rubro = '',
   });
 
   final String id;
@@ -250,6 +263,9 @@ class HospitalRed {
   final String correo;
   final String direccion;
   final String estatus;
+  final double? latitud;
+  final double? longitud;
+  final String rubro;
 
   factory HospitalRed.fromJson(Map<String, dynamic> json) {
     final especialidades = json['especialidades'];
@@ -267,6 +283,9 @@ class HospitalRed {
       correo: cadena(json['correo']),
       direccion: cadena(json['direccion']),
       estatus: cadena(json['estatus']),
+      latitud: _coordenada(json['latitud']),
+      longitud: _coordenada(json['longitud']),
+      rubro: cadena(json['rubro']),
     );
   }
 }
@@ -284,6 +303,7 @@ class Medico {
     required this.correo,
     required this.estatus,
     required this.hospitales,
+    this.usuarioSisco = '',
   });
 
   final String id;
@@ -297,6 +317,7 @@ class Medico {
   final String correo;
   final String estatus;
   final List<String> hospitales;
+  final String usuarioSisco;
 
   String get nombreCompleto {
     return [nombre, apellido, segundoApellido].where((parte) => parte.trim().isNotEmpty).join(' ');
@@ -316,6 +337,7 @@ class Medico {
       correo: cadena(json['correo']),
       estatus: cadena(json['estatus']),
       hospitales: sedes is List ? sedes.map(cadena).where((e) => e.isNotEmpty).toList() : const [],
+      usuarioSisco: cadena(json['usuarioSisco']),
     );
   }
 }
@@ -419,6 +441,24 @@ class MedicamentoLinea {
       fechaEntrega: fechaEntrega ?? this.fechaEntrega,
     );
   }
+
+  factory MedicamentoLinea.fromJson(Map<String, dynamic> json) {
+    final dosis = cadena(json['dosis']);
+    final frecuencia = cadena(json['frecuencia']);
+    final via = cadena(json['via']);
+    final detalleGuardado = cadena(json['detalle']);
+    final detalle = detalleGuardado.isNotEmpty ? detalleGuardado : [dosis, frecuencia, via].where((parte) => parte.trim().isNotEmpty).join(' · ');
+    final estatus = cadena(json['estatusEntrega']);
+    return MedicamentoLinea(
+      nombre: cadena(json['nombre']),
+      detalle: detalle,
+      indicacion: cadena(json['indicacion']),
+      estatusEntrega: estatus == 'entregado' ? 'surtido' : (estatus.isEmpty ? 'pendiente' : estatus),
+      notaSurtido: cadena(json['notaSurtido']),
+      evidenciaNombre: cadena(json['evidenciaNombre']),
+      fechaEntrega: cadena(json['fechaEntrega']),
+    );
+  }
 }
 
 class OrdenEstudio {
@@ -467,6 +507,23 @@ class OrdenEstudio {
       fechaResultado: fechaResultado ?? this.fechaResultado,
     );
   }
+
+  factory OrdenEstudio.fromJson(Map<String, dynamic> json) {
+    final lugar = cadena(json['lugar']).isNotEmpty ? cadena(json['lugar']) : cadena(json['laboratorio']);
+    final estatus = cadena(json['estatus']);
+    return OrdenEstudio(
+      id: cadena(json['id']),
+      tipo: cadena(json['tipo']),
+      concepto: cadena(json['concepto']),
+      indicacion: cadena(json['indicacion']),
+      lugar: lugar,
+      folio: cadena(json['folio']),
+      estatus: estatus.isEmpty ? 'pendiente' : estatus,
+      resultado: cadena(json['resultado']),
+      evidenciaNombre: cadena(json['evidenciaNombre']),
+      fechaResultado: cadena(json['fechaResultado']),
+    );
+  }
 }
 
 class ConsultaClinica {
@@ -481,6 +538,7 @@ class ConsultaClinica {
     required this.notaClinica,
     this.folio = '',
     this.folioReceta = '',
+    this.firmaVigente = false,
     this.medicamentos = const [],
     this.ordenes = const [],
   });
@@ -495,25 +553,243 @@ class ConsultaClinica {
   final String notaClinica;
   final String folio;
   final String folioReceta;
+  final bool firmaVigente;
   final List<MedicamentoLinea> medicamentos;
   final List<OrdenEstudio> ordenes;
 
   bool get recetaCerrada => medicamentos.isNotEmpty && medicamentos.every((linea) => !linea.pendiente);
 
-  ConsultaClinica copiar({List<MedicamentoLinea>? medicamentos, List<OrdenEstudio>? ordenes}) {
+  ConsultaClinica copiar({
+    String? motivo,
+    String? diagnostico,
+    String? plan,
+    String? notaClinica,
+    String? folioReceta,
+    bool? firmaVigente,
+    List<MedicamentoLinea>? medicamentos,
+    List<OrdenEstudio>? ordenes,
+  }) {
     return ConsultaClinica(
       id: id,
       citaId: citaId,
       pacienteId: pacienteId,
       medicoId: medicoId,
-      motivo: motivo,
-      diagnostico: diagnostico,
-      plan: plan,
-      notaClinica: notaClinica,
+      motivo: motivo ?? this.motivo,
+      diagnostico: diagnostico ?? this.diagnostico,
+      plan: plan ?? this.plan,
+      notaClinica: notaClinica ?? this.notaClinica,
       folio: folio,
-      folioReceta: folioReceta,
+      folioReceta: folioReceta ?? this.folioReceta,
+      firmaVigente: firmaVigente ?? this.firmaVigente,
       medicamentos: medicamentos ?? this.medicamentos,
       ordenes: ordenes ?? this.ordenes,
+    );
+  }
+
+  factory ConsultaClinica.fromJson(Map<String, dynamic> json) {
+    final textoDx = cadena(json['diagnosticoTexto']);
+    final firma = mapa(json['firmaReceta']);
+    final folioFirma = cadena(firma['folio']);
+    return ConsultaClinica(
+      id: cadena(json['id']),
+      citaId: cadena(json['citaId']),
+      pacienteId: cadena(json['pacienteId']),
+      medicoId: cadena(json['medicoId']),
+      motivo: cadena(json['motivo']),
+      diagnostico: textoDx.isNotEmpty ? textoDx : cadena(json['diagnostico']).isNotEmpty ? cadena(json['diagnostico']) : cadena(json['cie10']),
+      plan: cadena(json['plan']),
+      notaClinica: cadena(json['notaClinica']),
+      folio: cadena(json['folio']),
+      folioReceta: folioFirma.isNotEmpty ? folioFirma : cadena(json['folioReceta']),
+      firmaVigente: firma.isNotEmpty && folioFirma.isNotEmpty && !bandera(firma['cancelada']),
+      medicamentos: lista(json['medicamentos'], MedicamentoLinea.fromJson),
+      ordenes: lista(json['ordenes'], OrdenEstudio.fromJson),
+    );
+  }
+}
+
+class LineaBitacora {
+  const LineaBitacora({required this.cuando, required this.texto});
+
+  final String cuando;
+  final String texto;
+}
+
+class TrasladoCampo {
+  const TrasladoCampo({
+    required this.id,
+    required this.pacienteId,
+    required this.motivo,
+    required this.estatus,
+    this.folio = '',
+    this.direccion = '',
+    this.referencia = '',
+    this.telefonoContacto = '',
+    this.hospitalAmbulanciaId = '',
+    this.hospitalDestinoId = '',
+    this.latitud,
+    this.longitud,
+    this.bitacora = const [],
+    this.hoja = const HojaIngreso(),
+  });
+
+  final String id;
+  final String pacienteId;
+  final String motivo;
+  final String estatus;
+  final String folio;
+  final String direccion;
+  final String referencia;
+  final String telefonoContacto;
+  final String hospitalAmbulanciaId;
+  final String hospitalDestinoId;
+  final double? latitud;
+  final double? longitud;
+  final List<LineaBitacora> bitacora;
+  final HojaIngreso hoja;
+
+  bool get abierto => estatus != 'cerrado' && estatus != 'cancelado' && estatus != 'no_realizado';
+
+  factory TrasladoCampo.fromJson(Map<String, dynamic> json) {
+    final notas = json['bitacora'];
+    final bitacora = notas is List
+        ? [
+            for (final item in notas)
+              if (item is Map && cadena(item['texto']).isNotEmpty)
+                LineaBitacora(cuando: cadena(item['cuando']), texto: cadena(item['texto'])),
+          ]
+        : const <LineaBitacora>[];
+    return TrasladoCampo(
+      id: cadena(json['id']),
+      pacienteId: cadena(json['pacienteId']),
+      motivo: cadena(json['motivo']),
+      estatus: cadena(json['estatus']).isEmpty ? 'solicitado' : cadena(json['estatus']),
+      folio: cadena(json['folio']),
+      direccion: cadena(json['direccion']),
+      referencia: cadena(json['referencia']),
+      telefonoContacto: cadena(json['telefonoContacto']),
+      hospitalAmbulanciaId: cadena(json['hospitalAmbulanciaId']),
+      hospitalDestinoId: cadena(json['hospitalDestinoId']),
+      latitud: _coordenada(json['latitud']),
+      longitud: _coordenada(json['longitud']),
+      bitacora: bitacora,
+      hoja: hojaDeTextos(bitacora.map((linea) => linea.texto)),
+    );
+  }
+}
+
+double? _coordenada(dynamic valor) {
+  if (valor is num) return valor.toDouble();
+  return double.tryParse(cadena(valor));
+}
+
+class CirugiaCampo {
+  const CirugiaCampo({
+    required this.id,
+    required this.pacienteId,
+    required this.concepto,
+    required this.estatus,
+    this.folio = '',
+    this.fechaProgramada = '',
+    this.notaQuirurgica = '',
+    this.complicaciones = '',
+    this.hospitalId = '',
+  });
+
+  final String id;
+  final String pacienteId;
+  final String concepto;
+  final String estatus;
+  final String folio;
+  final String fechaProgramada;
+  final String notaQuirurgica;
+  final String complicaciones;
+  final String hospitalId;
+
+  bool get puedeCerrarNota => estatus == 'programada' || estatus == 'realizada';
+
+  factory CirugiaCampo.fromJson(Map<String, dynamic> json) {
+    return CirugiaCampo(
+      id: cadena(json['id']),
+      pacienteId: cadena(json['pacienteId']),
+      concepto: cadena(json['concepto']),
+      estatus: cadena(json['estatus']).isEmpty ? 'programada' : cadena(json['estatus']),
+      folio: cadena(json['folio']),
+      fechaProgramada: cadena(json['fechaProgramada']),
+      notaQuirurgica: cadena(json['notaQuirurgica']),
+      complicaciones: cadena(json['complicaciones']),
+      hospitalId: cadena(json['hospitalId']),
+    );
+  }
+}
+
+class ReferenciaCampo {
+  const ReferenciaCampo({
+    required this.id,
+    required this.tipo,
+    required this.pacienteId,
+    required this.especialidadDestino,
+    required this.motivo,
+    required this.resumenClinico,
+    required this.estatus,
+    this.folio = '',
+    this.medicoSolicitaId = '',
+    this.medicoDestinoId = '',
+    this.hospitalOrigenId = '',
+    this.hospitalDestinoId = '',
+    this.unidadExterna = '',
+    this.urgencia = 'ordinaria',
+    this.preguntaClinica = '',
+    this.hallazgos = '',
+    this.indicaciones = '',
+    this.seguimiento = '',
+    this.motivoSalida = '',
+  });
+
+  final String id;
+  final String tipo;
+  final String pacienteId;
+  final String especialidadDestino;
+  final String motivo;
+  final String resumenClinico;
+  final String estatus;
+  final String folio;
+  final String medicoSolicitaId;
+  final String medicoDestinoId;
+  final String hospitalOrigenId;
+  final String hospitalDestinoId;
+  final String unidadExterna;
+  final String urgencia;
+  final String preguntaClinica;
+  final String hallazgos;
+  final String indicaciones;
+  final String seguimiento;
+  final String motivoSalida;
+
+  bool get abierta => estatus != 'cerrada' && estatus != 'rechazada' && estatus != 'cancelada';
+
+  factory ReferenciaCampo.fromJson(Map<String, dynamic> json) {
+    final respuesta = mapa(json['contrarreferencia']);
+    return ReferenciaCampo(
+      id: cadena(json['id']),
+      tipo: cadena(json['tipo']).isEmpty ? 'referencia' : cadena(json['tipo']),
+      pacienteId: cadena(json['pacienteId']),
+      especialidadDestino: cadena(json['especialidadDestino']),
+      motivo: cadena(json['motivo']),
+      resumenClinico: cadena(json['resumenClinico']),
+      estatus: cadena(json['estatus']).isEmpty ? 'solicitada' : cadena(json['estatus']),
+      folio: cadena(json['folio']),
+      medicoSolicitaId: cadena(json['medicoSolicitaId']),
+      medicoDestinoId: cadena(json['medicoDestinoId']),
+      hospitalOrigenId: cadena(json['hospitalOrigenId']),
+      hospitalDestinoId: cadena(json['hospitalDestinoId']),
+      unidadExterna: cadena(json['unidadExterna']),
+      urgencia: cadena(json['urgencia']).isEmpty ? 'ordinaria' : cadena(json['urgencia']),
+      preguntaClinica: cadena(json['preguntaClinica']),
+      hallazgos: cadena(respuesta['hallazgos']),
+      indicaciones: cadena(respuesta['indicaciones']),
+      seguimiento: cadena(respuesta['seguimiento']),
+      motivoSalida: cadena(json['motivoSalida']),
     );
   }
 }

@@ -50,54 +50,58 @@ class ModulosScreen extends StatelessWidget {
                   style: const TextStyle(color: gris, fontSize: 16, height: 1.25),
                 ),
                 const SizedBox(height: 20),
-                _ModuloTarjeta(
-                  gradiente: gradientePaciente,
-                  icono: Icons.person_outline,
-                  titulo: 'Derechohabientes',
-                  detalle: 'Citas, Meet, tus medicamentos y estudios, y un aviso al consultorio.',
-                  onTap: () => store.elegirModulo(ModuloApp.paciente),
-                ),
-                _ModuloTarjeta(
-                  gradiente: gradienteDoctor,
-                  icono: Icons.medical_services_outlined,
-                  titulo: 'Doctores',
-                  detalle: 'Agenda del día y expediente clínico de lectura.',
-                  onTap: () => store.elegirModulo(ModuloApp.doctor),
-                ),
-                _ModuloTarjeta(
-                  gradiente: gradienteFarmacia,
-                  icono: Icons.medication_outlined,
-                  titulo: 'Farmacia',
-                  detalle: 'Aprueba el surtido de cada medicamento y adjunta la evidencia.',
-                  onTap: () => store.elegirModulo(ModuloApp.farmacia),
-                ),
-                _ModuloTarjeta(
-                  gradiente: gradienteLaboratorio,
-                  icono: Icons.biotech_outlined,
-                  titulo: 'Laboratorio - Gabinete',
-                  detalle: 'Aprueba estudios, escribe el resultado y sube la evidencia.',
-                  onTap: () => store.elegirModulo(ModuloApp.laboratorio),
-                ),
-                _ModuloTarjeta(
-                  gradiente: gradienteRecepcion,
-                  icono: Icons.how_to_reg_outlined,
-                  titulo: 'Recepción',
-                  detalle: 'Agenda del día, llegadas y pase con el doctor.',
-                  onTap: () => store.elegirModulo(ModuloApp.recepcion),
-                ),
-                _ModuloTarjeta(
-                  gradiente: gradienteAdmin,
-                  icono: Icons.admin_panel_settings_outlined,
-                  titulo: 'Administración',
-                  detalle: 'Médicos, red hospitalaria y el panorama del consultorio.',
-                  onTap: () => store.elegirModulo(ModuloApp.admin),
-                ),
+                if (store.modulosPermitidos.isEmpty)
+                  const Text(
+                    'Tu usuario de SISCO no tiene un rol de esta aplicación. Pide que te asignen el que te corresponde: derechohabiente, profesional de la salud, farmacia, laboratorio, recepción, ambulancias, cirugías o administración.',
+                    style: TextStyle(color: gris, height: 1.4),
+                  )
+                else
+                  for (final modulo in store.modulosPermitidos)
+                    _ModuloTarjeta(
+                      gradiente: _ficha(modulo).gradiente,
+                      icono: _ficha(modulo).icono,
+                      titulo: _ficha(modulo).titulo,
+                      detalle: _ficha(modulo).detalle,
+                      onTap: () => store.elegirModulo(modulo),
+                    ),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+}
+
+class _FichaModulo {
+  const _FichaModulo({required this.gradiente, required this.icono, required this.titulo, required this.detalle});
+
+  final Gradient gradiente;
+  final IconData icono;
+  final String titulo;
+  final String detalle;
+}
+
+_FichaModulo _ficha(ModuloApp modulo) {
+  switch (modulo) {
+    case ModuloApp.paciente:
+      return const _FichaModulo(gradiente: gradientePaciente, icono: Icons.person_outline, titulo: 'Derechohabientes', detalle: 'Citas, Meet, tus medicamentos y estudios, y un aviso al consultorio.');
+    case ModuloApp.doctor:
+      return const _FichaModulo(gradiente: gradienteDoctor, icono: Icons.medical_services_outlined, titulo: 'Doctores', detalle: 'Tu agenda y el expediente de tus pacientes.');
+    case ModuloApp.farmacia:
+      return const _FichaModulo(gradiente: gradienteFarmacia, icono: Icons.medication_outlined, titulo: 'Farmacia', detalle: 'Aprueba el surtido de cada medicamento y adjunta la evidencia.');
+    case ModuloApp.laboratorio:
+      return const _FichaModulo(gradiente: gradienteLaboratorio, icono: Icons.biotech_outlined, titulo: 'Laboratorio - Gabinete', detalle: 'Aprueba estudios, escribe el resultado y sube la evidencia.');
+    case ModuloApp.recepcion:
+      return const _FichaModulo(gradiente: gradienteRecepcion, icono: Icons.how_to_reg_outlined, titulo: 'Recepción', detalle: 'Agenda del día, llegadas y pase con el doctor.');
+    case ModuloApp.admin:
+      return const _FichaModulo(gradiente: gradienteAdmin, icono: Icons.admin_panel_settings_outlined, titulo: 'Administración', detalle: 'Médicos, red hospitalaria y el panorama del consultorio.');
+    case ModuloApp.ambulancias:
+      return const _FichaModulo(gradiente: gradienteAmbulancia, icono: Icons.airport_shuttle_outlined, titulo: 'Ambulancias', detalle: 'Asigna la unidad, marca la salida y la llegada al hospital.');
+    case ModuloApp.cirugia:
+      return const _FichaModulo(gradiente: gradienteCirugia, icono: Icons.health_and_safety_outlined, titulo: 'Cirugías', detalle: 'El cirujano registra la nota cuando el procedimiento ya se realizó.');
+    case ModuloApp.callcenter:
+      return const _FichaModulo(gradiente: gradienteCallcenter, icono: Icons.support_agent_outlined, titulo: 'Call center', detalle: 'Agenda la llamada, revisa síntomas de alarma y aparta el hueco.');
   }
 }
 

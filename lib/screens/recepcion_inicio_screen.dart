@@ -68,6 +68,7 @@ class RecepcionInicioScreen extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: LlegadaTarjeta(cita: cita, paciente: store.porId(cita.pacienteId)),
               ),
+          const _Inasistencias(),
         ],
       ),
     );
@@ -125,5 +126,72 @@ class _Conteos extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+class _Inasistencias extends StatelessWidget {
+  const _Inasistencias();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ConsultorioScope.of(context);
+    final filas = store.inasistenciasPorReagendar();
+    if (filas.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 20),
+        Text('NO SE PRESENTARON (${filas.length})', style: const TextStyle(color: suave, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+        const SizedBox(height: 8),
+        const Text('Llama para dar una nueva cita. Sale de la lista al reagendar o al cerrarla.', style: TextStyle(color: gris, height: 1.3)),
+        const SizedBox(height: 8),
+        for (final fila in filas)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: tarjeta(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(store.nombrePaciente(fila.cita.pacienteId), style: const TextStyle(fontWeight: FontWeight.w800, color: texto)),
+                  Text(
+                    '${fila.cita.inicio == null ? '' : fechaCorta(fila.cita.inicio!)} ${fila.cita.motivo}'.trim(),
+                    style: const TextStyle(color: gris, fontSize: 13),
+                  ),
+                  if (fila.intentos > 0) Text('${fila.intentos} ${fila.intentos == 1 ? 'intento' : 'intentos'} de contacto.', style: const TextStyle(color: suave, fontSize: 12)),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton(onPressed: () => _anotar(context, store, fila.cita.id, 'No contestó', false), child: const Text('No contesta')),
+                      TextButton(onPressed: () => _anotar(context, store, fila.cita.id, 'No desea reagendar', true), child: const Text('No desea')),
+                      TextButton(onPressed: () => _reagendar(context, store, fila.cita.id), child: const Text('Reagendar')),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _anotar(BuildContext context, ConsultorioStore store, String citaId, String texto, bool cierra) async {
+    final ok = await store.seguirInasistencia(citaId, texto, cierra: cierra);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? texto : (store.error ?? 'No se pudo anotar.'))));
+  }
+
+  Future<void> _reagendar(BuildContext context, ConsultorioStore store, String citaId) async {
+    final ahora = DateTime.now();
+    final dia = await showDatePicker(context: context, firstDate: ahora, lastDate: ahora.add(const Duration(days: 60)), initialDate: ahora);
+    if (dia == null || !context.mounted) return;
+    final hora = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 9, minute: 0));
+    if (hora == null || !context.mounted) return;
+    final inicio = DateTime(dia.year, dia.month, dia.day, hora.hour, hora.minute);
+    final ok = await store.reagendarInasistencia(citaId, inicio);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Cita reagendada.' : (store.error ?? 'No se pudo reagendar.'))));
   }
 }
